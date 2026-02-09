@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GHT: Grand Heist Toot</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; }
+        #stats { position: absolute; top: 10px; right: 10px; color: #f1c40f; font-family: 'Arial Black'; font-size: 24px; text-shadow: 2px 2px #000; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="stats">$0045900<br>★★★★★</div>
+    <script type="module">
+        import * as THREE from 'https://cdn.skypack.dev/three@0.136.0';
+        import { PointerLockControls } from 'https://cdn.skypack.dev/three@0.136.0/examples/jsm/controls/PointerLockControls.js';
+
+        // --- ENGINE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // --- LIGHTS ---
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const sun = new THREE.DirectionalLight(0xffffff, 0.5);
+        sun.position.set(10, 20, 10);
+        scene.add(sun);
+
+        // --- GROUND ---
+        const grid = new THREE.GridHelper(200, 40, 0x000000, 0x555555);
+        scene.add(grid);
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshPhongMaterial({color: 0x333333}));
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+
+        // --- PLAYER ---
+        const player = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5, 0.5), new THREE.MeshPhongMaterial({color: 0x0000ff}));
+        body.position.y = 0.75;
+        player.add(body);
+        scene.add(player);
+
+        // --- CAR ---
+        const car = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshPhongMaterial({color: 0xff0000}));
+        car.position.set(5, 0.5, 5);
+        scene.add(car);
+
+        // --- NPCs ---
+        const npcs = [];
+        for(let i=0; i<20; i++) {
+            const n = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5, 0.5), new THREE.MeshPhongMaterial({color: 0x27ae60}));
+            n.position.set(Math.random()*40-20, 0.75, Math.random()*40-20);
+            n.userData = { alive: true, angle: Math.random() * 6 };
+            scene.add(n);
+            npcs.push(n);
+        }
+
+        // --- CONTROLS ---
+        const controls = new PointerLockControls(camera, document.body);
+        document.addEventListener('click', () => controls.lock());
+
+        let keys = {}, inCar = false;
+        document.onkeydown = (e) => {
+            keys[e.code] = true;
+            if(e.code === 'KeyF' && player.position.distanceTo(car.position) < 4) inCar = !inCar;
+        };
+        document.onkeyup = (e) => keys[e.code] = false;
+
+        // --- LOOP ---
+        function update() {
+            requestAnimationFrame(update);
+            if (controls.isLocked) {
+                if (!inCar) {
+                    if (keys['KeyW']) controls.moveForward(0.15);
+                    if (keys['KeyS']) controls.moveForward(-0.15);
+                    if (keys['KeyA']) controls.moveRight(-0.15);
+                    if (keys['KeyD']) controls.moveRight(0.15);
+                    player.position.copy(camera.position);
+                    player.position.y = 0;
+                    player.visible = true;
+                } else {
+                    if (keys['KeyW']) car.translateZ(0.3);
+                    if (keys['KeyS']) car.translateZ(-0.1);
+                    if (keys['KeyA']) car.rotation.y += 0.03;
+                    if (keys['KeyD']) car.rotation.y -= 0.03;
+                    camera.position.set(car.position.x, 4, car.position.z - 8);
+                    camera.lookAt(car.position);
+                    player.visible = false;
+                }
+            }
+
+            npcs.forEach(n => {
+                if(n.userData.alive) {
+                    n.position.x += Math.cos(n.userData.angle) * 0.02;
+                    n.position.z += Math.sin(n.userData.angle) * 0.02;
+                    if(n.position.distanceTo(inCar ? car.position : player.position) < 1.5) {
+                        n.userData.alive = false;
+                        n.rotation.x = Math.PI / 2; // "Ragdoll" fall
+                    }
+                }
+            });
+            renderer.render(scene, camera);
+        }
+        update();
+    </script>
+</body>
+</html>
